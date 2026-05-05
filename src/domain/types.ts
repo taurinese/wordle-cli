@@ -1,4 +1,15 @@
+import { InvalidWordError, InvalidWordLengthError } from "./errors.js";
+
 export type Word = string & { readonly _brand: "Word" };
+
+export function createWord(word: string): Word {
+  if (word.length !== 5) {
+    throw new InvalidWordLengthError(word);
+  }
+  const normalized = word.trim().toUpperCase();
+  if (normalized.length !== 5) throw new InvalidWordError(normalized);
+  return normalized as Word;
+}
 
 export type LetterFeedback = "CORRECT" | "MISPLACED" | "ABSENT";
 
