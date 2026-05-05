@@ -88,6 +88,9 @@ Les lettres multiples sont gérées : si une lettre est proposée plus de fois q
 
 ```txt
 src/
+  dictionaries/
+    en.ts
+    fr.ts
   domain/
     Game.ts
     types.ts
