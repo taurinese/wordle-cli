@@ -5,167 +5,154 @@ import {
   GameAlreadyFinishedError,
   WordNotInDictionaryError,
 } from "../src/domain/errors.js";
+import type { Dictionary, Word } from "../src/domain/types.js";
+
+function createFakeDictionary(
+  secret: Word,
+  options: { contains?: boolean } = {},
+): Dictionary {
+  return {
+    contains: () => options.contains ?? true,
+    pickSecretWord: () => secret,
+  };
+}
 
 describe("Game", () => {
-  it("Given a correct guess, When player plays, Then the game is won", () => {
-    const secret = createWord("APPLE");
-    const fakeDictionnary = {
-      contains: () => true,
-      pickSecretWord: () => secret,
-    };
+  describe("status", () => {
+    it("Given a correct guess, When player plays, Then the game is won", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret));
 
-    const game = new Game(fakeDictionnary);
+      const result = game.play(secret);
 
-    const result = game.play(secret);
+      expect(result.status).toBe("WON");
+    });
+    it("Given an incorrect guess, When player plays, Then the game is in progress", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret));
 
-    expect(result.status).toBe("WON");
+      const result = game.play(createWord("TABLE"));
+
+      expect(result.status).toBe("IN_PROGRESS");
+    });
+
+    it("Given an incorrect guess, When player plays and reach max attempts, Then the game is lost ", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret));
+
+      let result;
+      for (let i = 0; i <= 5; i++) {
+        result = game.play(createWord("TABLE"));
+      }
+
+      expect(result?.status).toBe("LOST");
+    });
+
+    it("Given a game, When player finds the secret word on his 6th attempts, Then the game is won", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret));
+
+      for (let i = 0; i < 5; i++) {
+        game.play(createWord("TABLE"));
+      }
+
+      const lastAttempt = game.play(secret);
+      expect(lastAttempt.status).toBe("WON");
+      expect(lastAttempt.attemptNumber).toBe(Game.MAX_ATTEMPTS);
+    });
   });
 
-  it("Given an incorrect guess, When player plays, Then the game is in progress", () => {
-    const secret = createWord("APPLE");
-    const fakeDictionary = {
-      contains: () => true,
-      pickSecretWord: () => secret,
-    };
-    const game = new Game(fakeDictionary);
+  describe("feedback", () => {
+    it("Given an incorrect guess, When player plays, Then the feedback is updated", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret));
 
-    const result = game.play(createWord("PEARL"));
+      const result = game.play(createWord("TABLE"));
 
-    expect(result.status).toBe("IN_PROGRESS");
+      expect(result.feedback).toHaveLength(5);
+      expect(result.feedback).toEqual([
+        "ABSENT",
+        "ABSENT",
+        "ABSENT",
+        "MISPLACED",
+        "CORRECT",
+      ]);
+    });
+
+    it("Given a correct guess, When player plays, Then all letters are correct", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret));
+
+      const result = game.play(secret);
+
+      expect(result.status).toBe("WON");
+      expect(result.feedback).toHaveLength(5);
+      expect(result.feedback).toEqual([
+        "CORRECT",
+        "CORRECT",
+        "CORRECT",
+        "CORRECT",
+        "CORRECT",
+      ]);
+    });
+
+    it("Given repeated letters in guess, When secret has fewer occurences, Then extra letters are ABSENT", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret));
+
+      const result = game.play(createWord("RAMER"));
+
+      expect(result.feedback).toHaveLength(5);
+      expect(result.feedback).toEqual([
+        "MISPLACED",
+        "ABSENT",
+        "ABSENT",
+        "MISPLACED",
+        "ABSENT",
+      ]);
+    });
   });
 
-  it("Given an incorrect guess, When player plays and reach max attempts, Then the game is lost ", () => {
-    const secret = createWord("APPLE");
-    const fakeDictionary = {
-      contains: () => true,
-      pickSecretWord: () => secret,
-    };
-    const game = new Game(fakeDictionary);
+  describe("errors", () => {
+    it("Given a word not in dictionary, When player plays, Then a WordNotInDictionaryError is thrown", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret, { contains: false }));
 
-    let result;
-    for (let i = 0; i <= 5; i++) {
-      result = game.play(createWord("PEARL"));
-    }
+      expect(() => game.play(createWord("TABLE"))).toThrow(
+        WordNotInDictionaryError,
+      );
+    });
 
-    expect(result?.status).toBe("LOST");
+    it("Given a won game, When player plays again, Then a GameAlreadyFinishedError is thrown", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret));
+
+      game.play(secret);
+
+      expect(() => game.play(secret)).toThrow(GameAlreadyFinishedError);
+    });
+
+    it("Given a lost game, When player plays again, Then a GameAlreadyFinishedError is thrown", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret));
+
+      for (let i = 0; i < Game.MAX_ATTEMPTS; i++) {
+        game.play(createWord("TABLE"));
+      }
+
+      expect(() => game.play(secret)).toThrow(GameAlreadyFinishedError);
+    });
   });
 
-  it("Given an incorrect guess, When player plays, Then the feedback is updated", () => {
-    const secret = createWord("APPLE");
-    const fakeDictionary = {
-      contains: () => true,
-      pickSecretWord: () => secret,
-    };
-    const game = new Game(fakeDictionary);
+  describe("attempts", () => {
+    it("Given a word that is not in the dictionary, When play is called, Then it does not add an attempt", () => {
+      const secret = createWord("LIVRE");
+      const game = new Game(createFakeDictionary(secret, { contains: false }));
 
-    const result = game.play(createWord("PEARL"));
-
-    expect(result.feedback).toHaveLength(5);
-    expect(result.feedback).toEqual([
-      "MISPLACED",
-      "MISPLACED",
-      "MISPLACED",
-      "ABSENT",
-      "MISPLACED",
-    ]);
-  });
-
-  it("Given a correct guess, When player plays, Then all letters are correct", () => {
-    const secret = createWord("APPLE");
-    const fakeDictionary = {
-      contains: () => true,
-      pickSecretWord: () => secret,
-    };
-    const game = new Game(fakeDictionary);
-
-    const result = game.play(secret);
-
-    expect(result.status).toBe("WON");
-    expect(result.feedback).toHaveLength(5);
-    expect(result.feedback).toEqual([
-      "CORRECT",
-      "CORRECT",
-      "CORRECT",
-      "CORRECT",
-      "CORRECT",
-    ]);
-  });
-
-  it("Given repeated letters in guess, When secret has fewer occurences, Then extra letters are ABSENT", () => {
-    const secret = createWord("LIVRE");
-    const fakeDictionary = {
-      contains: () => true,
-      pickSecretWord: () => secret,
-    };
-    const game = new Game(fakeDictionary);
-
-    const result = game.play(createWord("RAMER"));
-
-    expect(result.feedback).toHaveLength(5);
-    expect(result.feedback).toEqual([
-      "MISPLACED",
-      "ABSENT",
-      "ABSENT",
-      "MISPLACED",
-      "ABSENT",
-    ]);
-  });
-
-  it("Given a word not in dictionary, When player plays, Then a WordNotInDictionaryError is thrown", () => {
-    const secret = createWord("APPLE");
-    const fakeDictionary = {
-      contains: () => false,
-      pickSecretWord: () => createWord("PEARL"),
-    };
-    const game = new Game(fakeDictionary);
-
-    expect(() => game.play(createWord("PEARL"))).toThrow(
-      WordNotInDictionaryError,
-    );
-  });
-
-  it("Given a won game, When player plays again, Then a GameAlreadyFinishedError is thrown", () => {
-    const secret = createWord("APPLE");
-    const fakeDictionary = {
-      contains: () => true,
-      pickSecretWord: () => secret,
-    };
-    const game = new Game(fakeDictionary);
-
-    game.play(secret);
-
-    expect(() => game.play(secret)).toThrow(GameAlreadyFinishedError);
-  });
-
-  it("Given a lost game, When player plays again, Then a GameAlreadyFinishedError is thrown", () => {
-    const secret = createWord("APPLE");
-    const fakeDictionary = {
-      contains: () => true,
-      pickSecretWord: () => secret,
-    };
-    const game = new Game(fakeDictionary);
-
-    for (let i = 0; i < 6; i++) {
-      game.play(createWord("PEARL"));
-    }
-
-    expect(() => game.play(secret)).toThrow(GameAlreadyFinishedError);
-  });
-
-  it("Given a game, When player finds the secret word on his 6th attempts, Then the game is won", () => {
-    const secret = createWord("APPLE");
-    const fakeDictionary = {
-      contains: () => true,
-      pickSecretWord: () => secret,
-    };
-    const game = new Game(fakeDictionary);
-
-    for (let i = 0; i < 5; i++) {
-      game.play(createWord("PEARL"));
-    }
-
-    const lastAttempt = game.play(secret);
-    expect(lastAttempt.status).toBe("WON");
-    expect(lastAttempt.attemptNumber).toBe(6);
+      expect(() => game.play(createWord("TABLE"))).toThrow(
+        WordNotInDictionaryError,
+      );
+      expect(game.attempts).toBe(0);
+    });
   });
 });

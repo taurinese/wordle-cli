@@ -5,13 +5,23 @@ import {
 import type { Dictionary, GameStatus, GuessResult, Word } from "./types.js";
 
 export class Game {
+  public static readonly MAX_ATTEMPTS = 6;
   private _dictionary: Dictionary;
   private _status: GameStatus;
   public get status(): GameStatus {
     return this._status;
   }
   private _secretWord: Word;
+  public get revealedSecretWord(): Word | undefined {
+    if (this._status !== "LOST") {
+      return undefined;
+    }
+    return this._secretWord;
+  }
   private _attempts: number;
+  public get attempts(): number {
+    return this._attempts;
+  }
 
   constructor(dictionary: Dictionary) {
     this._dictionary = dictionary;
@@ -31,7 +41,7 @@ export class Game {
     this._attempts++;
     if (word.trim().toUpperCase() === this._secretWord.trim().toUpperCase()) {
       this._status = "WON";
-    } else if (this._attempts >= 6) {
+    } else if (this._attempts >= Game.MAX_ATTEMPTS) {
       this._status = "LOST";
     } else {
       this._status = "IN_PROGRESS";

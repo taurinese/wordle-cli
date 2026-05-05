@@ -7,7 +7,9 @@
     "test": "vitest",
     "test:watch": "vitest --watch",
     "start": "tsx src/cli.ts",
-    "start:plain": "tsx src/cli.ts --plain-text"
+    "start:plain": "tsx src/cli.ts --plain-text",
+    "start:english": "tsx src/cli.ts --english",
+    "start:english:plain": "tsx src/cli.ts --english --plain-text"
   },
   "keywords": [],
   "author": "",
